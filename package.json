@@ -1,0 +1,19 @@
+{
+  "name": "campusfind-sql-kakaomap",
+  "version": "1.0.0",
+  "description": "CampusFind Kyungsung University Web App with SQLite SQL Database & Kakao Map",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "init-db": "node init_db.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "google-auth-library": "^9.14.1",
+    "jsonwebtoken": "^9.0.2",
+    "sqlite3": "^5.1.7"
+  }
+}

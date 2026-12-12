@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CampusFind | Kyungsung University (SQL + Kakao Map)</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="bg-orbs"><div class="orb orb-1"></div><div class="orb orb-2"></div></div>
+
+    <!-- Auth Modal: University branding + email/password SQL authentication -->
+    <div id="auth-modal" class="modal-overlay hidden" onclick="if(event.target===this)closeAuth()">
+        <div class="auth-box">
+            <button class="x-btn" type="button" onclick="closeAuth()" aria-label="Close">✕</button>
+            <div class="brand-header">
+                <h2>🏫 CampusFind</h2>
+                <p id="auth-subtitle">Kyungsung University student &amp; professor portal</p>
+            </div>
+
+            <div class="university-logo-wrap">
+                <img class="university-logo" src="assets/kyungsung-university-logo.png" alt="Kyungsung University emblem">
+            </div>
+
+            <div id="signin-form">
+                <label for="portal-email">Email</label>
+                <input type="email" id="portal-email" placeholder="you@university.ac.kr" autocomplete="username">
+                <label for="portal-pass">Password</label>
+                <input type="password" id="portal-pass" placeholder="••••••••" autocomplete="current-password">
+                <button class="btn-primary" id="btn-login-submit" type="button" onclick="handleSqlLogin()">Sign in</button>
+                <p class="toggle-text">New to CampusFind? <span onclick="switchAuthPanel('signup')">Create account</span></p>
+            </div>
+
+            <div id="signup-form" class="hidden">
+                <div class="name-row">
+                    <div><label for="reg-firstname">First name</label><input type="text" id="reg-firstname" placeholder="First name"></div>
+                    <div><label for="reg-lastname">Last name</label><input type="text" id="reg-lastname" placeholder="Last name"></div>
+                </div>
+                <label for="reg-email">Email address</label>
+                <input type="email" id="reg-email" placeholder="you@university.ac.kr" autocomplete="email">
+                <label for="reg-phone">Phone number (optional)</label>
+                <input type="tel" id="reg-phone" placeholder="+82 10-0000-0000">
+                <label for="reg-role">I am registering as</label>
+                <select id="reg-role" class="auth-select">
+                    <option value="student">Student</option>
+                    <option value="professor">Professor</option>
+                </select>
+                <label for="reg-pass">Password</label>
+                <input type="password" id="reg-pass" placeholder="At least 8 characters" autocomplete="new-password">
+                <button class="btn-primary" id="btn-register-submit" type="button" onclick="handleSqlRegister()">Create account</button>
+                <p class="toggle-text">Already have an account? <span onclick="switchAuthPanel('signin')">Sign in</span></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Profile Edit Modal -->
+    <div id="profile-modal" class="modal-overlay hidden" onclick="if(event.target===this)closeProfileModal()">
+        <div class="auth-box">
+            <button class="x-btn" type="button" onclick="closeProfileModal()">✕</button>
+            <div class="brand-header">
+                <h2>👤 Edit Profile</h2>
+                <p>Saved directly to your SQL database</p>
+            </div>
+            <label for="edit-name">Display name</label>
+            <input type="text" id="edit-name">
+            <label for="edit-phone">Phone number</label>
+            <input type="tel" id="edit-phone">
+            <label for="edit-major">Major / Track</label>
+            <select id="edit-major" class="auth-select">
+                <option value="Global IT Engineering">Global IT Engineering</option>
+                <option value="Global Mechanical Design Engineering">Global Mechanical Design Engineering</option>
+                <option value="Global Business Administration">Global Business Administration</option>
+                <option value="Global Hospitality Management">Global Hospitality Management</option>
+                <option value="Global Korean Studies">Global Korean Studies</option>
+            </select>
+            <button class="btn-primary" type="button" onclick="saveProfileDetails()">Save to SQL Database</button>
+        </div>
+    </div>
+
+    <div id="sheet-ov" class="sheet-ov hidden" onclick="closeSheet()">
+        <aside class="sheet" onclick="event.stopPropagation()">
+            <button class="x-btn" type="button" onclick="closeSheet()">✕</button>
+            <div id="sheet-body"></div>
+        </aside>
+    </div>
+
+    <div id="app-container" class="app-screen">
+        <aside class="app-sidebar" aria-label="University navigation">
+            <div class="sidebar-brand"><img src="assets/kyungsung-university-logo.png" alt="Kyungsung University emblem"><div><strong>KYUNGSUNG</strong><small>UNIVERSITY PORTAL</small></div></div>
+            <div class="sidebar-label">WORKSPACE</div>
+            <nav class="sidebar-nav">
+                <button class="sidebar-link active" data-tab="home" onclick="switchTab('home')"><span>⌂</span> Overview</button>
+                <button class="sidebar-link" data-tab="assignments" onclick="switchTab('assignments')"><span>▤</span> Assignments</button>
+                <button class="sidebar-link" data-tab="schedule" onclick="switchTab('schedule')"><span>▦</span> Timetable</button>
+                <button class="sidebar-link" data-tab="map" onclick="switchTab('map')"><span>⌖</span> Campus map</button>
+            </nav>
+            <div class="sidebar-label">CAMPUS SERVICES</div>
+            <nav class="sidebar-nav">
+                <button class="sidebar-link" data-tab="facilities" onclick="switchTab('facilities')"><span>▧</span> Facilities</button>
+                <button class="sidebar-link" data-tab="lost-found" onclick="switchTab('lost-found')"><span>⌕</span> Lost &amp; found</button>
+                <button class="sidebar-link" data-tab="notifications" onclick="switchTab('notifications')"><span>◷</span> Reminders</button>
+                <button class="sidebar-link" data-tab="majors" onclick="switchTab('majors')"><span>▥</span> Majors</button>
+            </nav>
+            <div class="sidebar-campus-card"><span class="campus-live-dot"></span><small>CAMPUS DIRECTORY</small><strong>Kyungsung University</strong><span>Busan, Republic of Korea</span><button onclick="goBuilding(30)">Explore campus <b>↗</b></button></div>
+            <div class="sidebar-footer">CAMPUSFIND <span>·</span> STUDENT SERVICES</div>
+        </aside>
+
+        <header class="topbar">
+            <div class="brand" onclick="switchTab('home')"><span class="brand-symbol">K</span><b>CampusFind</b><small>Kyungsung University</small></div>
+            <div class="top-actions">
+                <button class="nav-btn" type="button" onclick="switchTab('home')">🏠 <span>Home</span></button>
+                <button class="nav-btn" type="button" onclick="goBuilding(30)">🏛️ <span>Building 30</span></button>
+                <button class="icon-btn" type="button" onclick="toggleTheme()" title="Theme"><span id="theme-icon">🌙</span></button>
+
+                <div id="account">
+                    <button id="btn-signin" type="button" class="btn-signin" onclick="openAuth()">Sign in</button>
+                    <div id="acct-wrap" class="hidden">
+                        <img id="user-avatar" class="avatar" onclick="toggleMenu(event)" alt="Profile">
+                        <div id="acct-menu" class="menu hidden">
+                            <div class="menu-head">
+                                <img id="menu-avatar" class="avatar" alt="">
+                                <div>
+                                    <b id="menu-name">Name</b>
+                                    <small id="menu-email">email</small>
+                                    <span id="menu-badge" class="menu-badge">Student</span>
+                                </div>
+                            </div>
+                            <button type="button" onclick="openProfileModal();closeMenu()">✏️ Edit profile</button>
+                            <button type="button" onclick="switchTab('schedule');closeMenu()">📅 My timetable</button>
+                            <button type="button" class="danger" onclick="signOut()">🔒 Sign out</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <main class="main-content">
+            <section id="tab-home" class="tab-pane">
+                <div class="dashboard-welcome">
+                    <div>
+                        <span class="eyebrow"><span class="eyebrow-rule"></span> KYUNGSUNG UNIVERSITY <span class="eyebrow-separator">/</span> CAMPUS PORTAL</span>
+                        <h1><span id="hello">Welcome</span>, <span id="profile-name">there</span></h1>
+                        <p id="today-line">Your campus, classes and coursework in one place.</p>
+                        <span id="dashboard-role" class="role-pill">Guest access</span>
+                    </div>
+                    <div class="welcome-mark"><span>KS</span><small>1955</small></div>
+                </div>
+
+                <div class="dashboard-stats" id="dashboard-stats">
+                    <article class="stat-card"><span>📚</span><div><strong id="stat-assignment">—</strong><small>Assignments</small></div></article>
+                    <article class="stat-card"><span>⏰</span><div><strong id="stat-due">—</strong><small>Due soon</small></div></article>
+                    <article class="stat-card"><span>🏛️</span><div><strong>30+</strong><small>Campus locations</small></div></article>
+                    <article class="stat-card"><span>🗺️</span><div><strong>Kakao</strong><small>Campus directions</small></div></article>
+                </div>
+
+                <div class="dashboard-columns">
+                    <div class="dashboard-main">
+                        <div class="section-heading"><div><span class="eyebrow">YOUR CAMPUS</span><h2>Quick access</h2></div></div>
+                        <div class="quick-grid">
+                            <button class="quick-card" onclick="switchTab('assignments')"><span>📝</span><b>Assignments</b><small>View and submit coursework</small></button>
+                            <button class="quick-card" onclick="switchTab('map')"><span>🗺️</span><b>Campus map</b><small>Find buildings with Kakao Map</small></button>
+                            <button class="quick-card" onclick="switchTab('schedule')"><span>📅</span><b>Timetable</b><small>Plan your classes</small></button>
+                            <button class="quick-card" onclick="goBuilding(30)"><span>🏛️</span><b>Building 30</b><small>View building and directions</small></button>
+                            <button class="quick-card" onclick="switchTab('facilities')"><span>☕</span><b>Facilities</b><small>Library, cafeteria and support</small></button>
+                            <button class="quick-card" onclick="switchTab('notifications')"><span>🔔</span><b>Announcements</b><small>Campus updates and reminders</small></button>
+                        </div>
+
+                        <div class="section-heading assignment-heading"><div><span class="eyebrow">COURSEWORK</span><h2>Latest assignments</h2></div><button class="text-action" onclick="switchTab('assignments')">View all →</button></div>
+                        <div id="dashboard-assignment-preview" class="assignment-list"><div class="empty-state">Sign in to see your coursework.</div></div>
+                    </div>
+                    <aside class="dashboard-side">
+                        <div class="side-panel campus-feature">
+                            <span class="eyebrow">FEATURED CAMPUS LOCATION</span>
+                            <div class="feature-emoji">🏛️</div>
+                            <h3>Geonhak Memorial Hall</h3>
+                            <p>Building 30 · 건학기념관</p>
+                            <small>35.1397716° N, 129.0984966° E</small>
+                            <button class="btn-primary" onclick="goBuilding(30)">Explore building &amp; directions</button>
+                        </div>
+                        <div class="side-panel">
+                            <span class="eyebrow">UNIVERSITY ESSENTIALS</span>
+                            <h3>Useful information</h3>
+                            <ul class="essentials-list">
+                                <li><span>📍</span><div><b>Campus address</b><small>309 Suyeong-ro, Nam-gu, Busan</small></div></li>
+                                <li><span>📖</span><div><b>Central Library</b><small>Building 27</small></div></li>
+                                <li><span>🍽️</span><div><b>Student cafeteria</b><small>Student Union · Building 16</small></div></li>
+                                <li><span>☎️</span><div><b>Emergency</b><small>Call 112 or 119 in Korea</small></div></li>
+                            </ul>
+                        </div>
+                    </aside>
+                </div>
+            </section>
+
+            <section id="tab-assignments" class="tab-pane hidden">
+                <button type="button" class="back" onclick="switchTab('home')">‹ Dashboard</button>
+                <div class="section-heading"><div><span class="eyebrow">LEARNING MANAGEMENT</span><h2>Assignments</h2><p class="muted">Coursework shared by your professors.</p></div></div>
+                <div id="professor-assignment-tools" class="feature-panel hidden">
+                    <h3>Create an assignment</h3>
+                    <div class="feature-form two-col">
+                        <input id="assignment-title" placeholder="Assignment title">
+                        <input id="assignment-course" placeholder="Course / subject">
+                        <input id="assignment-due" type="datetime-local">
+                        <input id="assignment-class" placeholder="Class / department (optional)">
+                    </div>
+                    <textarea id="assignment-description" placeholder="Instructions and requirements"></textarea>
+                    <button class="btn-primary" type="button" onclick="createAssignment()">Publish assignment</button>
+                </div>
+                <div id="assignment-list" class="assignment-list"><div class="empty-state">Sign in to view assignments.</div></div>
+            </section>
+
+            <section id="tab-facilities" class="tab-pane hidden">
+                <button type="button" class="back" onclick="switchTab('home')">‹ Dashboard</button>
+                <div class="section-heading"><div><span class="eyebrow">CAMPUS LIFE</span><h2>University facilities</h2><p class="muted">Useful places and services around campus.</p></div></div>
+                <div class="facility-grid">
+                    <article class="facility-card"><span>📚</span><h3>Central Library</h3><p>Quiet study areas and group study rooms.</p><button class="text-action" onclick="goBuilding(27)">Building 27 · Directions →</button></article>
+                    <article class="facility-card"><span>🍱</span><h3>Student Cafeteria</h3><p>Dining and student gathering spaces.</p><button class="text-action" onclick="goBuilding(16)">Building 16 · Directions →</button></article>
+                    <article class="facility-card"><span>🧑‍💻</span><h3>Computer &amp; AI Labs</h3><p>Learning and practical lab spaces.</p><button class="text-action" onclick="goBuilding(7)">Building 7 · Directions →</button></article>
+                    <article class="facility-card"><span>🎭</span><h3>Arts &amp; Concert Hall</h3><p>Creative studios and campus performances.</p><button class="text-action" onclick="goBuilding(3)">Building 3 · Directions →</button></article>
+                    <article class="facility-card"><span>🤝</span><h3>Student Union</h3><p>Student clubs, lounges and welfare spaces.</p><button class="text-action" onclick="goBuilding(16)">Building 16 · Directions →</button></article>
+                    <article class="facility-card"><span>🌐</span><h3>International Programs</h3><p>International student support location.</p><button class="text-action" onclick="goBuilding(30)">Building 30 · Directions →</button></article>
+                </div>
+            </section>
+
+            <section id="tab-map" class="tab-pane hidden">
+                <button type="button" class="back" onclick="switchTab('home')">‹ Home</button>
+                <h2>Kyungsung University · Campus Map &amp; Kakao Map</h2>
+                <p class="muted small">Building 30 is centered at exact coordinates <strong>35.1397716° N, 129.0984966° E</strong>. Click anywhere on the map or any marker to open <strong>Kakao Map</strong> directly.</p>
+
+                <div class="map-tools">
+                    <input type="text" id="bq" list="bl" placeholder="Search a building, e.g. 30, Library, or 건학기념관">
+                    <datalist id="bl"></datalist>
+                    <button class="btn-primary" type="button" onclick="goBuilding()">Go to Kakao Map</button>
+                    <button class="btn-primary alt" type="button" onclick="goBuilding(5)">🏢 Building 5</button>
+                    <button class="btn-primary alt" type="button" onclick="goBuilding(30)">🏛️ Building 30</button>
+                    <button class="btn-kakao" type="button" onclick="openSelectedInKakao()">🟡 Open in Kakao Map</button>
+                    <button class="btn-primary" type="button" id="btn-turn-gps" onclick="turnOnGps()">📡 My GPS</button>
+                </div>
+
+                <div class="map-setup-note">
+                    💡 <strong>Direct Kakao Map Action:</strong> Clicking anywhere on the map below immediately opens Kakao Map (<code>kakaomap://look</code> on mobile app or <code>map.kakao.com/link/map</code> on web) at the clicked or selected building coordinates.
+                </div>
+                <div id="gps-status" role="status" aria-live="polite"></div>
+                <div id="building-info-card" class="building-info-card"></div>
+                <div class="map-container-wrapper"><div id="map"></div></div>
+            </section>
+
+            <section id="tab-schedule" class="tab-pane hidden">
+                <button type="button" class="back" onclick="switchTab('home')">‹ Home</button>
+                <h2>My Timetable</h2>
+                <div id="tt-root"></div>
+            </section>
+
+            <section id="tab-lost-found" class="tab-pane hidden">
+                <button type="button" class="back" onclick="switchTab('home')">‹ Home</button>
+                <h2>Lost &amp; Found (SQL Database)</h2>
+                <div class="feature-panel">
+                    <div class="feature-form two-col">
+                        <select id="lf-kind"><option value="lost">I lost something</option><option value="found">I found something</option></select>
+                        <input id="lf-item" placeholder="Item name (e.g. Student ID card)">
+                        <input id="lf-location" placeholder="Location (e.g. Building 30)">
+                        <input id="lf-contact" placeholder="Contact info (optional)">
+                    </div>
+                    <textarea id="lf-description" placeholder="Describe item details..."></textarea>
+                    <button class="btn-primary" type="button" onclick="submitLostFound()">Save Report to SQL</button>
+                </div>
+                <div id="lf-list" class="feature-results"></div>
+            </section>
+
+            <section id="tab-notifications" class="tab-pane hidden">
+                <button type="button" class="back" onclick="switchTab('home')">‹ Home</button>
+                <h2>My SQL Reminders</h2>
+                <div class="feature-panel">
+                    <div class="feature-form two-col">
+                        <input id="notice-title" placeholder="Reminder title">
+                        <input id="notice-date" type="datetime-local">
+                    </div>
+                    <textarea id="notice-body" placeholder="Notes..."></textarea>
+                    <button class="btn-primary" type="button" onclick="saveCampusNotification()">Save Reminder to SQL</button>
+                    <div id="notice-list" class="feature-results"></div>
+                </div>
+            </section>
+
+            <section id="tab-majors" class="tab-pane hidden">
+                <button type="button" class="back" onclick="switchTab('home')">‹ Home</button>
+                <h2>Global College Majors (130 Credits)</h2>
+                <div id="majors-container"></div>
+            </section>
+        </main>
+
+        <nav class="dock" aria-label="Main">
+            <button type="button" data-tab="home" class="active" onclick="switchTab('home')" title="Home">🏠</button>
+            <button type="button" data-tab="map" onclick="switchTab('map')" title="Map">🗺️</button>
+            <button type="button" data-tab="schedule" onclick="switchTab('schedule')" title="Timetable">📅</button>
+            <button type="button" data-tab="lost-found" onclick="switchTab('lost-found')" title="Lost & Found">🔎</button>
+            <button type="button" data-tab="notifications" onclick="switchTab('notifications')" title="Reminders">🔔</button>
+        </nav>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+    <script src="app.js"></script>
+</body>
+</html>
